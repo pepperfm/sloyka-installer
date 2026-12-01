@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Sloyka\Installer;
 
-/* Only explicitly listed regular files are part of an installer template. */
+/*
+ * Only explicitly listed regular files are part of an installer template.
+ */
 final class Template
 {
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public static function files(string $root, string $preset): array
     {
         if (!in_array($preset, ['http', 'vue'], true)) {
@@ -15,7 +19,11 @@ final class Template
         }
 
         $manifest = self::regularFile($root, 'distribution.json');
-        $data = json_decode(file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR);
+        $contents = file_get_contents($manifest);
+        if ($contents === false) {
+            throw new \RuntimeException('Cannot read template distribution manifest.');
+        }
+        $data = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
         $files = $data['templates'][$preset] ?? null;
         if (
             !is_array($files)
@@ -30,7 +38,7 @@ final class Template
             if (!is_string($file) || isset($seen[$file])) {
                 throw new \RuntimeException('Invalid or duplicate template path.');
             }
-            self::regularFile($root, 'templates/' . $preset . '/' . $file);
+            self::regularFile($root, "templates/$preset/$file");
             $seen[$file] = true;
         }
 
@@ -58,7 +66,7 @@ final class Template
             ) {
                 throw new \RuntimeException('Unsafe distribution path.');
             }
-            $path .= '/' . $part;
+            $path .= "/$part";
             clearstatcache(true, $path);
             if (is_link($path)) {
                 throw new \RuntimeException('Distribution links are not allowed.');

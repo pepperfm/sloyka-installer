@@ -4,16 +4,36 @@ declare(strict_types=1);
 
 namespace Sloyka\Installer;
 
-/* POSIX CLI probe runner. Owns an isolated process group, not arbitrary PIDs. */
+/*
+ * POSIX CLI probe runner. Owns an isolated process group, not arbitrary PIDs.
+ */
 final class OwnedProcess
 {
-    /* Run a trusted absolute executable with argv; never pass a shell command. */
+    /*
+     * Run a trusted absolute executable with argv; never pass a shell command.
+     */
+    /**
+     * @param non-empty-list<string> $argv
+     * @param array<string, string> $environment
+     */
     public function run(array $argv, \Closure $started, \Closure $tick, float $timeout, string $cwd, array $environment): int
     {
         $signals = [SIGINT, SIGTERM];
         $previous = [];
         $async = pcntl_async_signals(true);
-        $cancelled = false;
+        $cancellation = new class {
+            public bool $requested = false;
+
+            /**
+             * @phpstan-impure
+             */
+            public function isRequested(): bool
+            {
+                /* Observe pending signals before checking cancellation. */
+                pcntl_signal_dispatch();
+                return $this->requested;
+            }
+        };
         $pair = null;
         $pid = null;
         $owned = false;
@@ -22,8 +42,8 @@ final class OwnedProcess
         try {
             foreach ($signals as $signal) {
                 $previous[$signal] = pcntl_signal_get_handler($signal);
-                pcntl_signal($signal, static function () use (&$cancelled): void {
-                    $cancelled = true;
+                pcntl_signal($signal, static function () use ($cancellation): void {
+                    $cancellation->requested = true;
                 });
             }
 
@@ -31,7 +51,7 @@ final class OwnedProcess
             if ($pair === false) {
                 throw new \RuntimeException('Cannot create process readiness channel.');
             }
-            if ($cancelled) {
+            if ($cancellation->isRequested()) {
                 return 130;
             }
 
@@ -59,7 +79,7 @@ final class OwnedProcess
                     exit(125);
                 }
                 fclose(STDIN);
-                $null = fopen('/dev/null', 'r');
+                $null = fopen('/dev/null', 'rb');
                 if ($null === false) {
                     exit(125);
                 }
@@ -78,7 +98,7 @@ final class OwnedProcess
                 throw new \RuntimeException('Child process group ownership not confirmed.');
             }
             $owned = true;
-            if ($cancelled) {
+            if ($cancellation->isRequested()) {
                 return 130;
             }
             if (fwrite($pair[0], 'G') !== 1) {
@@ -90,7 +110,7 @@ final class OwnedProcess
             $started($pid);
             $deadline = hrtime(true) + (int) ($timeout * 1_000_000_000);
             while (true) {
-                if ($cancelled) {
+                if ($cancellation->isRequested()) {
                     return 130;
                 }
                 if (hrtime(true) >= $deadline) {
@@ -98,13 +118,18 @@ final class OwnedProcess
                 }
                 $this->reap($pid, $status);
                 if ($status !== null) {
-                    $code = pcntl_wifexited($status) ? pcntl_wexitstatus($status) : 128 + pcntl_wtermsig($status);
+                    $exited = pcntl_wifexited($status);
+                    $result = $exited ? pcntl_wexitstatus($status) : pcntl_wtermsig($status);
+                    if ($result === false) {
+                        throw new \RuntimeException('Cannot determine child exit status.');
+                    }
+                    $code = $exited ? $result : 128 + $result;
                     /* A normal exit must not leave installer subprocesses behind. */
                     if ($this->groupExists($pid)) {
                         throw new \RuntimeException('Child exited while its process group was still active.');
                     }
 
-                    return $cancelled ? 130 : $code;
+                    return $cancellation->isRequested() ? 130 : $code;
                 }
                 $tick();
                 usleep(30000);
