@@ -8,8 +8,8 @@ Experimental Sloyka CLI, PHP ^8.6 (ext-mbstring, ext-pcntl, ext-posix), Composer
     cd my-app
     php bake dev
 
-For HTTP use --preset http and php bake serve. Framework PHP APIs use the Sloyka namespace from 0.2; application code retains App. Existing applications are not automatically migrated.
+For HTTP use --preset http and php bake serve. Framework PHP APIs use the Sloyka namespace from 0.2; application code retains App. New starters keep server, type generation and migration runners inside the Console package, with no application router.php or bin directory. Existing applications are not automatically migrated.
 
 [New project](https://github.com/pepperfm/sloyka/blob/master/docs/new-project.md) · [Architecture](https://github.com/pepperfm/sloyka/blob/master/docs/application-architecture.md) · [Developer guide](https://github.com/pepperfm/sloyka/blob/master/docs/developer-guide.md).
 
-Source snapshot: 237214b2b0be018c5c920c1128abebcb64dc7bb8
+Source snapshot: 762950aad61f1771395d15bf786bf33dac7b4792
