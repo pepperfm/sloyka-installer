@@ -12,4 +12,4 @@ For HTTP use --preset http and php bake serve. Framework PHP APIs use the Sloyka
 
 [New project](https://github.com/pepperfm/sloyka/blob/master/docs/new-project.md) · [Architecture](https://github.com/pepperfm/sloyka/blob/master/docs/application-architecture.md) · [Developer guide](https://github.com/pepperfm/sloyka/blob/master/docs/developer-guide.md).
 
-Source snapshot: b4c9f4b9c0476c2bf65d14b435b8a3443692e069
+Source snapshot: 5fb475a0b92577ae217087894549d4cfa9cc8995
